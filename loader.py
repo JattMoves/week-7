@@ -1,9 +1,11 @@
 '''
 Script to load geographical data into a pandas DataFrame, and save it as a CSV file.
 '''
-import geolocator
+
+from geopy.exc import GeopyError
 from geopy.geocoders import Nominatim
 import pandas as pd
+
 
 def get_geolocator(agent='h501-student'):
     """
@@ -16,25 +18,35 @@ def get_geolocator(agent='h501-student'):
     """
     return Nominatim(user_agent=agent)
 
+
 def fetch_location_data(geolocator, loc):
-    location = geolocator.geocode(loc)
+    """Fetch coordinates and feature type for one location."""
+    try:
+        location = geolocator.geocode(loc)
+    except GeopyError:
+        location = None
 
     if location is None:
         return {
-        "location": loc,
-        "latitude": None,
-        "longitude": None,
-        "type": None,
+            "location": loc,
+            "latitude": pd.NA,
+            "longitude": pd.NA,
+            "type": pd.NA,
         }
-    
-    return {"location": loc, "latitude": location.latitude, "longitude": location.longitude, "type": location.geo_type.raw.get("type")}
+
+    return {
+        "location": loc,
+        "latitude": location.latitude,
+        "longitude": location.longitude,
+        "type": location.raw.get("type", pd.NA),
+    }
+
 
 def build_geo_dataframe(geolocator, locations):
-    geo_data = [
-        fetch_location_data(geolocator, loc)
-        for loc in locations
-    ]
-    return pd.DataFrame(geo_data)
+    """Build a DataFrame containing geocoding results for the locations."""
+    return pd.DataFrame(
+        [fetch_location_data(geolocator, loc) for loc in locations]
+    )
 
 
 if __name__ == "__main__":
@@ -44,4 +56,4 @@ if __name__ == "__main__":
 
     df = build_geo_dataframe(geo, locations)
 
-    df.to_csv("./geo_data.csv")
+    df.to_csv("./geo_data.csv", index=False)
